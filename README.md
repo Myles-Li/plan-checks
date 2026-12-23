@@ -2,9 +2,11 @@
 
 A workflow log says a transcript was produced before the cover was designed. Does the cover actually need the transcript? Suppose a sandbox lets you reorder all the steps and only tells you whether the run worked. How many sandbox runs would buy the shortest safe schedule, and what changes if you have to launch them all at once?
 
-[Paper, 23 pages](paper.pdf) · [English source](paper.txt) · [Lean proof](Proof.lean) · [Reproduction and proof coverage](REPRODUCE.md)
+[Paper, 20 pages](paper.pdf) · [LaTeX source](paper.tex) · [Build the PDF](BUILD.md) · [Lean proof](Proof.lean) · [Reproduction and proof coverage](REPRODUCE.md)
 
 [PFAST](https://doi.org/10.1109/TSE.2025.3572388) already parallelizes branches of dependency discovery. [BPOP](https://proceedings.mlr.press/v306/li26x.html) and [RPOS](https://arxiv.org/abs/2612.17451) study what can be inferred from varied traces. We ask how many trials are needed when the learner gets only a few opportunities to react to feedback. The lower bound applies even when the learner only needs a schedule.
+
+**Version 1.1.0** replaces manual page breaks with a searchable LaTeX preprint. The statements, proofs, reported results, experimental code and Lean coverage are unchanged. The [original plain text](paper.txt) preserves the page markers and reference numbers of [version 1.0.0](https://github.com/Myles-Li/plan-checks/releases/tag/v1.0.0). Use the LaTeX file for edits and the current page layout.
 
 ## What changes with more feedback?
 
@@ -49,6 +51,8 @@ The principal Lean entry points are `Plan.mainLower`, `Plan.discoveryUpper`, `Pl
 
 ## License and credit
 
-Version [1.0.0](https://github.com/Myles-Li/plan-checks/releases/tag/v1.0.0). Original Python files, Proof.lean, build configuration, command examples and the dependency list are under the [MIT license](LICENSE). Preserve the copyright and permission notices with copies or substantial portions. Original paper text, source, tables and documentation are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). For attribution use *Learning shortest parallel plans from batched serial trials*, Plan Checks contributors, version 1.0.0, and the [source URL](https://github.com/Myles-Li/plan-checks/tree/v1.0.0). Retain notices and identify changes. SHA256SUMS is a factual integrity manifest.
+The [MIT license](LICENSE) covers the project's original Python code, Proof.lean, build configuration, command examples and dependency list. The preprint starter and the build.py and check_pdf.py helpers carry their own [MIT notice](STYLE-LICENSE). Preserve both applicable notices when redistributing copies or substantial portions.
 
-Third-party dependencies, data, cited material, names and fonts retain their own terms. The PDF embeds subsets of DejaVu fonts from Matplotlib. See [font notices](FONT-LICENSE). No upstream data files, tool implementations, model weights, external papers or Mathlib sources are bundled. Metadata experiments require separate access to [TaskBench](https://huggingface.co/datasets/microsoft/Taskbench/tree/d12764a8fa650f49f50507a02c3e707c71c67621) and [BPOP](https://github.com/hollyli-dq/po_inference_agent/tree/f87e137dfa9d5ec936413328de3252ab7d4901f4). Observe their respective terms. The implementations are local reimplementations or explicit variants. The paper identifies the original algorithms and the role of OpenAI Codex.
+Original paper text, manuscript content in paper.tex and paper.txt, tables and documentation are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). For attribution use *Learning shortest parallel plans from batched serial trials*, Plan Checks contributors, [version 1.1.0](https://github.com/Myles-Li/plan-checks/tree/v1.1.0). Retain notices and identify changes. SHA256SUMS is a factual integrity manifest.
+
+Third-party dependencies, data, cited material, names and fonts retain their own terms. The [pinned JMLR style](BUILD.md) is fetched separately and retains its upstream notices. See [font sources and notices](FONT-LICENSE) for the embedded subsets. No upstream data files, tool implementations, model weights, external papers or Mathlib sources are bundled. Metadata experiments require separate access to [TaskBench](https://huggingface.co/datasets/microsoft/Taskbench/tree/d12764a8fa650f49f50507a02c3e707c71c67621) and [BPOP](https://github.com/hollyli-dq/po_inference_agent/tree/f87e137dfa9d5ec936413328de3252ab7d4901f4). Observe their respective terms. The implementations are local reimplementations or explicit variants. The paper identifies the original algorithms and the role of OpenAI Codex.

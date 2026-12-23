@@ -49,14 +49,57 @@ def metadata():
 
 
 def paper():
+    import re
+    import shutil
+    import tempfile
     from pypdf import PdfReader
-    call('typeset')
-    p = PdfReader('paper.pdf')
-    assert not p.metadata.author and len(p.pages)==23
-    text = ' '.join(pg.extract_text() for pg in p.pages)
-    assert 'Anonymous' not in text and not any(0x4e00<=ord(x)<=0x9fff for x in text)
-    assert all(x in text for x in ('87,382','4,185','8,326','ICST','Hoeffding','Codex'))
-    print('PDF metadata and text passed')
+    from check_pdf import inspect
+
+    tex = Path('paper.tex').read_text(encoding='utf-8')
+    urls = set(re.findall(r'\\href\{(https://[^}]+)\}',tex))
+    assert len(urls)==23 and tex.count(r'\bibitem[')==18
+    assert tex.count(r'\section{')==20 and tex.count(r'\label{thm:')==9
+
+    def contents(path):
+        pdf = PdfReader(path)
+        assert len(pdf.pages)==20 and not pdf.metadata.author
+        assert pdf.metadata.title=='Learning shortest parallel plans from batched serial trials'
+        pages = [page.extract_text() for page in pdf.pages]
+        text = ' '.join(pages)
+        assert 'Anonymous' not in text and '??' not in text
+        assert not any(0x4e00<=ord(x)<=0x9fff for x in text)
+        assert all(x in text for x in ('87,382','4,185','8,326','ICST','Hoeffding','Codex'))
+        seen = set()
+        targets = set()
+        dest = pdf.named_destinations
+        for page in pdf.pages:
+            for item in page.get('/Annots',[]):
+                action = item.get_object()['/A']
+                if action['/S']=='/URI':
+                    seen.add(action['/URI'])
+                else:
+                    assert action['/S']=='/GoTo'
+                    key = action['/D']
+                    targets.add(key)
+                    assert 0<=pdf.get_destination_page_number(dest[key])<len(pages)
+        assert seen==urls
+        assert {k for k in targets if k.startswith('cite.')}=={'cite.'+k for k in re.findall(r'\\bibitem\[.*?\]\{([^}]+)\}',tex)}
+        assert all('theorem.'+str(i) in dest for i in range(1,10))
+        print(len(pages),'pages,',len(seen),'external URLs,',len(targets),'internal destinations linked')
+        return pages
+
+    original = contents(root/'paper.pdf')
+    with tempfile.TemporaryDirectory(prefix='plan-checks-') as work:
+        folder = Path(work)
+        for name in ('build.py','typeset.py','paper.tex','jmlr2e.sty'):
+            if (root/name).is_file():
+                shutil.copy2(root/name,folder/name)
+        subprocess.run([sys.executable,'-B','typeset.py'],cwd=folder,check=True)
+        count, fonts, errors = inspect(folder/'paper.pdf')
+        print(count,'pages,',fonts,'fonts, issues:',errors)
+        assert not errors
+        assert contents(folder/'paper.pdf')==original, 'Rebuilt page text differs from the released PDF'
+    print('Rebuilt text, metadata, fonts, bounds, page numbers and links passed')
 
 
 def integrity():

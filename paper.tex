@@ -1,0 +1,521 @@
+% Independent preprint. See BUILD.md for the unmodified style and its checksum.
+\documentclass[twoside,11pt]{article}
+\usepackage[preprint]{jmlr2e}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\hypersetup{pdftitle={Learning shortest parallel plans from batched serial trials},pdfauthor={}}
+\ShortHeadings{Learning Shortest Parallel Plans}{}
+\firstpageno{1}
+\begin{document}
+\raggedbottom
+\title{Learning shortest parallel plans from batched serial trials}
+\author{}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+A workflow succeeds when an assistant transcribes a recording, designs a cover, aligns the captions and renders the video, in that order. Must the cover wait for the transcript? Suppose the assistant can reset a sandbox, try other orders and see which ones work. How much experimentation buys a shortest parallel schedule?
+
+We study a deterministic setting in which each action has fixed prerequisites. One successful ordering is given. Experiments run one action at a time. A deployed plan may run many at once. The learner can perform any number of experiments in parallel, but can adapt them only between batches.
+
+For $n$ actions and $r \ge 1$ feedback batches, put $B=2^r-1$. The base-two logarithm of worst-case trial complexity for finding a shortest legal plan is $n/B+O(\log n)$. This holds for deterministic exact discovery and for randomized discovery with per-instance success at least $2/3$. A binary upper bound learns the entire order. The lower bound concerns the plan alone and allows the learner to see the first failure position.
+
+For fixed $r$ and approximation factor $\alpha \ge 1$, the exponential rate becomes $1/(B\lfloor\alpha\rfloor)$, even with any fixed additional additive allowance. Under a height cap of $2r+1$, linear cost suffices for fixed $r$. Raising the cap by one restores the unrestricted exact rate. Revealing that the height equals $2r+2$ halves that rate. In contrast, a proposed $h$-layer plan with a proposed critical chain has a sharp deterministic worst-case verification cost of $h$ binary trials in one batch, provided $n \ge h+1$.
+\end{abstract}
+\begin{keywords}
+query complexity, partial orders, active learning, parallel scheduling
+\end{keywords}
+
+\section*{A numerical example}
+With 22 actions, a promise of at most four layers and one batch, at least 87,382 trials are necessary for a uniform $2/3$ guarantee. Five batches and at most 231 binary trials suffice even without a height promise. A correct four-layer plan and chain can be checked in four trials. The first number is a worst-case lower bound over hidden environments. It predicts no particular cost on routine instances.
+
+The evidence includes Lean proofs of the core combinatorics and offline tests on workflow metadata. A small learned selector makes frequent unsafe proposals. The experiments support independent checking and give no evidence of a general improvement in unaided planning.
+
+\section{What the learner can observe}\label{sec:1}
+
+Number $n \ge 2$ actions in demonstration order. A fixed strict partial order $P$ lies inside this order. We also use DAGs and take their transitive closures. A trial is a permutation of all $n$ actions, run from a fresh state. Its bit is one exactly when it is a linear extension. The stronger feedback reports the first action whose predecessors have not all run, or success. For a prefix to pass, every action in it must have had all its predecessors when executed. Taking closure preserves every prefix answer.
+
+A batch is chosen before any of its replies are seen. We count the sum $Q$ of the numbers of trials over at most $r$ batches, bounded on every run including for every random tape. The demonstration is free. Algorithms can stop early. Computation between batches is unrestricted. No hidden edge labels, alternative initial states or tool semantics are supplied.
+
+A plan is an ordered partition into nonempty layers. Every edge must point to a strictly later layer. The actions take unit time and share completed results with no contention or other side effects. The minimum number $H$ of layers is the maximum number of vertices on a directed path. A path needs separate layers. Assigning each action one plus the largest level of its predecessors, starting at one, attains this lower bound. This is the usual height principle \citep{mirsky}.
+
+\begin{theorem}[Exact discovery]\label{thm:1}
+Write $Q$ for the minimax trial count. The bounds below hold both for binary and first-failure observations. Let
+\[
+  B=2^r-1,\qquad
+  M=\max\{0,\lceil(n-1)/B\rceil-1\},\qquad
+  m=\lfloor(n-2r-2)/B\rfloor.
+\]
+For $m \ge 0$,
+\[
+  \frac{2^m}{3}\ \le\ Q\ \le\ \frac{n(n-1)}{2}\,2^M.
+\]
+
+The lower bound improves to $2^{m}$ for deterministic zero error. The upper bound always applies. It is deterministic and recovers $P$. The lower bound needs only a correct length, even with $H \le 2r+2$. A reported plan must be legal as well as short.
+\end{theorem}
+
+As $2r/B$ is bounded, the logarithmic statement in the abstract follows. If $m < 0$, use \mbox{$Q \ge 1$} from the chain and antichain with the same demonstration. Polynomial trial complexity requires and suffices that $n/B=O(\log n)$, allowing $r$ to vary. We leave polynomial factors open, except where stated.
+
+The number of actions attempted across all experiments is at most $nQ$. With enough workers, the sum across batches of the longest attempted prefix lengths is a different cost. Neither measures deployment time in a resource-constrained service.
+
+\section{A batch doubles the known distance}\label{sec:2}
+
+Call $S$ an ideal if it contains all predecessors of each of its members. Run $S$ in demonstration order, followed by its complement in demonstration order. The result is positive exactly for ideals. No failure can first occur in the complement. Conversely, one serial trial can be simulated by asking about all its prefix sets in parallel, since every prefix must be an ideal. The first nonideal prefix locates the failure. This converts between interfaces with a possible linear change in trial count.
+
+\subsection*{Separating one pair}
+
+Suppose all relations of demonstration distance at most $D$ are known. Take $i < j$ with $D < j-i \le 2D+1+M$. Partition the open interval into the first up to $D$ positions $L$, then a middle $U$, then the last up to $D$ of the remaining positions $R$. Thus $|U| \le M$. Use all subsets $T$ of $U$. Test the ideal consisting of the positions before $i$, the action $j$, and
+\[
+  \{x\in L : i\text{ does not precede }x\text{ in }P\}\ \cup\ T\ \cup\ \{x\in R : x\text{ precedes }j\text{ in }P\}.
+\]
+
+These choices use only previous batches. A positive answer excludes $i\mathrel{P}j$ since $i$ is absent. Conversely, if $i\mathrel{P}j$ is false, take $T$ to be the predecessors of $j$ in $U$. In $L$ every predecessor of $j$ is already selected by transitivity. Thus all predecessors of $j$ are present. They bring along their own predecessors. Any remaining selected $x$ in $L$ has only earlier predecessors. Each is before $i$ or belongs to $L$ and cannot depend on $i$. Consequently this $S$ is an ideal. Contiguity of $L$ matters here.
+
+\subsection*{The schedule of experiments}
+
+Initially $D = 0$. The next distance is $2D + 1 + M$, so after $t$ batches the guaranteed radius is $(2^{t} - 1)(M+1)$. A pair is handled only when its distance is newly reached. This proves the upper bound in Theorem~\ref{thm:1}. In particular $\lceil\log_2 n\rceil$ batches suffice with one test per pair. For a single batch the sharper sum over distances is
+\[
+  \sum_{d=1}^{n-1}(n-d)\,2^{d-1}=2^n-n-1.
+\]
+
+It counts every subset except initial segments, by the first missing and last included index. Together with Theorem~\ref{thm:1} this gives $\Theta(2^n)$ trials in one batch.
+
+The same procedure learns all implications in an acyclic binary implication system with a known compatible variable order. Taking a variable to mean “already executed” makes each predecessor relation an implication directed back along the demonstration.
+
+\section{Keeping a precedence link hidden}\label{sec:3}
+
+Here is the one-batch obstruction. A demonstration runs $A$, $p$, $m$ intermediate jobs, $v$, $B$ in that order. Require $A$ before $p$ and $v$ before $B$. Each job independently needs $p$ or is needed by $v$. Toggle $p$ before $v$. For $m \ge 1$ the two heights are three and four. A trial distinguishing them must reach $v$ before $p$ without failing up to $v$ in the weaker instance. The intermediate jobs before $v$ must then be exactly those needed by $v$. One order guesses at most one of $2^{m}$ splits, even with a failure location.
+
+\subsection*{A family for many batches}
+
+The general construction uses one new $m$-bit word per refinement, shared across all its gaps. Start with $a+1$ ordered blocks, each containing a chain of $s$ actions. Here $a,s \ge 1$. Internal chain edges are public. A hidden bit $b$ determines private edges. For $b = 0$ use none. For $b = 1$ require every action in each earlier block before every action in each later block. The blocks have a common demonstration. The construction also works with other forward private edges between blocks.
+
+At a refinement, place a block of $m$ new jobs in every gap between consecutive old blocks. For coordinate $j$ of the fresh word, do the same thing in every gap.
+
+\textbf{Zero.} Give the $j$-th job incoming edges from all old jobs on the left of that gap.
+
+\textbf{One.} Give the $j$-th job outgoing edges to all old jobs on the right of that gap.
+
+Add no edges between jobs born in the same refinement. Keep all earlier edges. Each new job is initially a source or a sink. After $r$ refinements add a public chain of $r$ jobs before every original action and another of $r$ jobs after every original action. List the left chain, the final blocks in order and the right chain. This demonstration is common to every instance.
+
+\subsection*{Size and height}
+
+The number of gaps doubles at each refinement. The instance has
+\[
+  N=2r+(a+1)s+a(2^r-1)m\quad\text{actions}.
+\]
+
+If the original height is $h$, shift old levels up one at each refinement and use the two new extremes for sources and sinks. The original jobs now lie in levels $r+1$ through $r+h$. The public chains fit below and above. A longest original chain with both public chains needs $h+2r$ levels. Thus the heights are exactly $2r+s$ and $2r+(a+1)s$. These exact values use the public chains attached to all original jobs. Attaching them to just two endpoints can give a smaller low height.
+
+\section{Why feedback cannot bypass a word}\label{sec:4}
+
+\begin{lemma}\label{thm:2}
+For any deterministic $r$-batch algorithm with budget $Q$, the probability over independent uniform refinement words that its two outputs differ between the paired hidden bits is at most $Q/2^{m}$. This holds for arbitrary forward private base graphs between the original blocks, and for first-failure feedback. Public relations common to both sides may be added after the construction.
+\end{lemma}
+
+\begin{proof}
+Represent a query by time stamps on the jobs. Its reply gives, for every deadline, whether the prefix through that time respected every edge entering an executed job. This is precisely the first-failure information for a permutation. We allow arbitrary stamps, even ties, with strict comparison on edges. This stronger interface is closed under restriction to old jobs. The replies for a union of edge sets combine by pointwise conjunction. Hence public edges can be added for free in the reduction. Leave the public base chains and both tails out until the end.
+
+With no batches the claim holds. For the induction, regard the last refinement as fresh. Suppose the first batch contains $q$ probes. For each probe simulate a reply by keeping the fresh edges and forcing all old jobs in earlier blocks before all old jobs in later blocks. The private old graph is contained in this forced relation since jobs born together have no private edges within a block. The simulator depends only on the fresh word.
+
+Fix one probe. If there is no forced conflict, the simulation is exact. Otherwise take the earliest stamp at which an old job $y$ has run while an earlier-block job $x$ has not run strictly before $y$. Select a gap between their blocks using a fixed tie rule. A discrepancy requires the true prefix through $y$ to pass. Each fresh job of this gap with bit one must be strictly before $y$. A job with bit zero cannot be strictly before $y$ since it requires $x$. Thus the positions specify the entire word, uniformly over all old instances and either bit.
+
+At most $q$ words are exceptional. For each fixed word continue after the simulated first batch. Restrict each future probe to the old jobs and merge its reply with the known fresh constraints. This is an old algorithm with $r-1$ batches and budget $Q-q$. For a nonexceptional word both actual continuations agree with this reduction. The old random words remain uniform because the simulated first batch ignored them. Induction bounds disagreement by $q/2^{m} + (Q-q)/2^{m}$. This proves the lemma.
+\end{proof}
+Complete the algorithm on impossible histories by truncation at the remaining budget and arbitrary output. This changes no real run. The argument also covers empty batches, variable batch sizes and early termination.
+
+\section{The exponent for relaxed plans}\label{sec:5}
+
+Fix a random tape and couple the two worlds by the same refinement words. When their acceptable outputs are disjoint, the number of successes on the two inputs is at most one plus the indicator of disagreement. Average over the tape and the words. Per-input success at least $2/3$ requires disagreement at least $1/3$. An exact deterministic algorithm requires disagreement one. Public isolated jobs pad any instance to larger $n$, by ignoring them in queries and projecting the schedule. Taking $a = s = 1$ proves Theorem~\ref{thm:1}.
+
+\begin{theorem}[Approximation]\label{thm:3}
+Fix $r \ge 1$, a real $\alpha \ge 1$ and a nonnegative additive allowance $e$. A successful plan must respect every relation and have length at most $\alpha H+e$. Let $Q_{\alpha,e}$ denote the resulting minimax complexity, with the same feedback and error conventions. With $a=\lfloor\alpha\rfloor$,
+\[
+  \log_2 Q_{\alpha,e}=\frac{n}{a(2^r-1)}+O(\log n).
+\]
+\end{theorem}
+
+\begin{proof}
+For the upper bound, divide the demonstration into $a$ contiguous intervals of sizes differing by at most one, for $n \ge a$. Run the distance procedure independently in all intervals, concurrently by batch. Each trial changes only its designated interval. This respects all external edges, so the answer is exactly the induced answer. Concatenate the optimal interval schedules. Each uses at most $H$ layers, and every crossing constraint is respected. The count follows by using the largest size $\lceil n/a\rceil$ in the upper bound.
+
+\textbf{Lower bound.} Choose an integer $s \ge 1$ large enough that
+\[
+  (a+1-\alpha)s>2r(\alpha-1)+e.
+\]
+
+This $s$ is constant in $n$. Use the construction of Section~\ref{sec:3} for sufficiently large $n$, taking
+\[
+  m=\left\lfloor\frac{n-2r-(a+1)s}{aB}\right\rfloor.
+\]
+Even an allowed approximation on the low instance has fewer layers than any legal plan on the high instance. Apply Lemma~\ref{thm:2}. This argument also applies to a reported length constrained to lie between $H$ and $\alpha H+e$.
+\end{proof}
+\textbf{Consequences.} Any fixed additive tolerance leaves the unrestricted exact exponential rate intact. A factor strictly below two also gives no change in this rate. At factor two the exponent halves. The constant $s$ can be large close to an integer threshold. The asymptotic statement is for fixed parameters, and the explicit finite construction gives the necessary size condition.
+
+Allowing violated precedences is a different approximation problem. A shorter answer obtained by running a dependent pair together counts as failure throughout.
+
+\section{A promise and an exact value}\label{sec:6}
+
+Peel both ends in each batch. From the remaining demonstration try moving each job to its front and to its back, keeping all peeled layers fixed in their assigned order. The successes are exactly the remaining minima and maxima. Put isolated jobs only with the minima. An antichain finishes in one layer. Otherwise both ends are nonempty, and deleting them reduces height by exactly two. A longest chain loses two ends, and any remaining chain can be extended at both ends in the old order. When the remainder is empty the old height was at most two.
+
+If promised $H \le 2r+1$, at most $2nr$ trials suffice. After $r$ peels any remaining jobs form an antichain. Without the promise, the absence of a further edge requires checking. At the cap $2r+2$ the unrestricted exact lower bound already holds.
+
+\begin{theorem}[Sharp rates near this threshold]\label{thm:4}
+For fixed $r$ and integer $e \ge 0$ require length at most $H+e$. The coefficient of $n$ in $\log_2 Q$, up to $O(\log n)$ remainder, is
+\begin{center}
+\normalfont
+\begin{tabular}{@{}lc@{}}
+\toprule
+Information supplied & Coefficient \\
+\midrule
+$H\le 2r+2$ & $1/((e+1)B)$ \\
+$H=2r+2$ & $1/((e+2)B)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{theorem}
+
+\textbf{Upper bounds.} In parallel with peeling, recover the orders inside $k$ balanced consecutive intervals using Section~\ref{sec:5}. In the cap case set $k = e+1$, using full discovery when $k = 1$. In the equality case set $k = e+2$. The nonempty remainder has height at most two. Give each residual job its interval number from 1 to $k$. Move all jobs with an internal residual successor to level 1, and all with an internal residual predecessor to level $k$. These categories are disjoint. Internal edges are respected. For any crossing edge its tail can only move earlier and its head later. Delete empty levels. This spends at most $k$ layers on a remainder of height at least one, or exactly two under equality. Add the peeled layers back. Learning inside intervals need not anticipate which jobs remain.
+
+The two learning procedures choose their probes independently before each batch. The total is bounded by $2nr$ plus the sum of the interval bounds. The cap includes height-one remainders that cannot safely be treated as height two at zero slack. The distinction drives the lower bounds in Section~\ref{sec:7}.
+
+\section{Lower bounds with height information}\label{sec:7}
+
+Use the same refinements as in Section~\ref{sec:3}. Every base vertex sits between the common tails, so any plan with at most $2r+k$ layers has at most $k$ possible levels for those vertices. Here and below, compress a schedule by dropping empty layers.
+
+\subsection*{Height given exactly}
+
+Set $a = e+2$, $s = 1$. On the $a+1$ original jobs numbered 0 through $a$, the first world includes edges from every even job to all later odd jobs. The second goes from odd to later even. Both have a link and neither has a two-edge path in the base. Both final heights are exactly $2r+2$. Their union contains every consecutive link and needs at least $2r+a+1$ layers. No schedule of length at most $2r+2+e$ fits both, even when the two worlds use different words. The bit can be decoded solely from which public pattern the output respects, with an arbitrary answer for malformed or too-long outputs. Lemma~\ref{thm:2} gives $Q \ge 2^{m}/3$.
+
+The obstruction survives disclosure of a correct critical chain. Add a separate public chain of length $2r+2$, costing only a constant number of jobs at fixed $r$. It certifies the optimum length in both worlds and gives no information about the private constraints. This distinction matters for advice that supplies a chain without a plan.
+
+\subsection*{Only a cap}
+
+Put $a = e+1$. In each of the $a+1$ original blocks place three independent jobs, one for each of three lanes. Use no within-block edges. In world zero take no base edges. For comparison choose a pattern of three independent fair bits. Each lane uses its own bit to choose one parity of consecutive links, always forward. Even an empty parity is allowed. Every comparison instance has height at most $2r+2$. The common refinements cost $aBm$ jobs, independent of the number of lanes.
+
+Fix a tape and the words in world zero. A successful output must give the $a+1$ jobs of each lane at most $a$ levels, so some consecutive pair in each lane fails to increase. The probability that all three lanes allow the same output is at most $1/8$. The probability of failure on world zero is at most $1/3$ after averaging. For each fixed comparison pattern Lemma~\ref{thm:2} bounds the probability of changing the output by $Q/2^{m}$. Hence
+\[
+  \frac{2}{3}\le\frac{1}{3}+\frac{1}{8}+\frac{Q}{2^m}.
+\]
+
+This gives $Q\ge (5/24)\,2^m$ with $m=\lfloor(n-2r-3(a+1))/(aB)\rfloor$. The shared guards apply to every job in an old block. Using separate guards per lane would lose the sharp rate. This completes Theorem~\ref{thm:4}.
+
+\section{Checking a proposed explanation}\label{sec:8}
+
+A candidate consists of ordered nonempty layers and one named job in each layer. Reject malformed partitions or misaligned names before any trial. Accept exactly when the layers are legal and the named jobs form a chain. Every shortest legal plan has such a chain, since any maximum chain must use one job per layer.
+
+\begin{theorem}[Exactly $h$ trials in the worst case]\label{thm:5}
+For $h$ layers the following $h$ probes can be made in one batch. With binary feedback, deterministic verification requires $h$ probes in the worst case for $n \ge h+1$, even with arbitrary adaptation.
+\end{theorem}
+
+\begin{proof}
+To check feasibility, concatenate the layers in their proposed order. Within every layer use reverse demonstration order. Demand success. An edge pointing backward across layers would fail. A within-layer edge would also fail because the demonstration is known to succeed. Conversely a legal plan passes. One orientation is enough even if the demonstration interleaves layers.
+
+\textbf{Necessity.} For each boundary, put its two named jobs last in the earlier layer and first in the next one. Exchange these adjacent jobs. Keep the other layers in order. Demand failure. Conditional on feasibility, this exchange can violate exactly one possible order relation. Thus the answer tests that link. Taken together the links force $h$ successive levels. All probes are specified before feedback. Rejection of a chain alone leaves the proposed plan undecided.
+
+\textbf{Sharpness.} Give a chain of $h$ jobs plus an isolated job $z$, demonstrating the chain first. Put $z$ in the first layer and designate the chain. Compare with the $h-1$ alternatives obtained by deleting one adjacent relation from the transitive closure, retaining all others. Each such alternative adds only permutations whose chain projection reverses exactly that pair. A failing probe on the original can expose at most one deletion. Adding the relation from the first chain job to $z$ is also consistent with the demonstration and invalidates the plan. Detecting that change needs a probe successful on the original. Follow the deterministic transcript on the original. It must distinguish all $h$ rivals. Further isolated jobs are harmless. For $n = h$, a valid chain fills the plan, so $h-1$ suffice using the demonstration to check its order.
+\end{proof}
+With bounded error, coupling the original with each rival gives a distinguishing probability at least $1/3$ per rival, hence $Q \ge h/3$ for $n \ge h+1$. These arguments count bits. A reported set of missing prerequisites can reveal many edges at once.
+
+\section{How much does the chain save?}\label{sec:9}
+
+Suppose the question is whether a given partition is a shortest legal plan, with no explanation attached. Under feasibility, shortest length is equivalent to a path across every layer in the graph of adjacent-layer relations. More precisely, a single path must touch all layers. Separate links at each boundary may fail to join.
+
+\begin{theorem}[A one-batch hierarchy]\label{thm:6}
+With binary trials, one or two layers require $O(1)$ tests. Three layers have worst-case complexity $\Theta(n)$, and four layers $\Theta(n^2)$. The orders of growth hold with per-instance success $2/3$.
+\end{theorem}
+
+\begin{proof}
+In all cases use the feasibility test from Section~\ref{sec:8}. For two layers test additionally whether the entire demonstration reversed succeeds, which detects an antichain. For three layers, test each middle job for an incoming relation from the first layer and an outgoing relation to the last. Reversing a rectangle $X\times Y$ of two successive layers costs one test. Put the earlier layer outside $X$ first, then $Y$, then $X$, then the remaining later jobs. This reverses just that rectangle among cross-layer pairs. For four or more layers just test every adjacent-layer pair and check path existence.
+
+\textbf{Three-layer lower bound.} Use singleton outer jobs $p,q$ and a middle set $Y$. Only $p$ before a chosen $y$ is required at the first boundary. Require every middle job before $q$, or every one except $y$. The respective heights are three and at most two. The trial list is independent of $y$. To distinguish, $q$ must precede exactly $y$ among the middle jobs, so a fixed trial can expose only one choice.
+
+\textbf{Four-layer lower bound.} The layers are $p$, $X$, $Y$, $q$, with $X,Y$ balanced. For a chosen pair $(x,y)$ impose $p$ before $x$ and $y$ before $q$. Put every $X$ job before every $Y$ job, or omit just $(x,y)$. The first case has height four. In the second there is no four-job chain. Every instance admits the same demonstration. A distinguishing trial must invert exactly that pair of the rectangle. Thus at least $|X||Y|$ trials are required for exact decisions. In both lower bounds each pair of worlds must be separated with probability at least $1/3$ for bounded error. Counting the mutually exclusive hits proves the stated orders.
+\end{proof}
+\textbf{Adapting after each boundary.} Start with all jobs of layer one marked. For each job in the next layer, test the rectangle from the marked set to that job. Mark the jobs with a failed test. By induction those and only those are reachable. Check feasibility concurrently with the first boundary. At most $1+n-|\text{first layer}|$ trials and $\max(1,h-1)$ batches suffice. If feasibility fails, discard the reachability answers.
+
+\section{A rule for any fixed height cap}\label{sec:10}
+
+The interval argument extends beyond a two-level remainder. Fix $r$, an integer $s \ge 2$, $\alpha \ge 1$ and $e \ge 0$. Allow length $\alpha H+e$. Suppose either $H \le 2r+s$ or $H = 2r+s$. A word $(w_1,\ldots,w_j)$ consists of positive integers at most $s$ with each adjacent sum at most $s$. Call it admissible if
+\[
+  2r+\sum_{i=1}^{j}w_i\ \le\ \alpha(2r+D)+e,
+\]
+where $D$ is its maximum in the cap case and $s$ in the equality case. Let $K$ be the largest integer such that every word of length at most $K$ is admissible. Singletons work, and sufficiently long all-one words fail.
+
+\begin{theorem}\label{thm:7}
+In either model, $\log_2 Q=n/(KB)+O(\log n)$. In particular, for $\alpha = 1$ and integer $e$ under a cap, $K=1+\lfloor(2e+1)/s\rfloor$. With exact height given and $e = 0$, $\alpha = 1$ gives $K = 2$ for every $s \ge 2$.
+\end{theorem}
+
+\subsection*{Upper bound}
+
+Peel $r$ times and learn $K$ interval orders in parallel. If peeling exhausts the graph, use its exact plan. Otherwise the remainder has height $h = H-2r$ between 1 and $s$. Use the restricted within-interval orders on the remaining jobs. Retaining transitive relations is valid since removed extremes cannot mediate a path between two survivors.
+
+In each interval compute $A(x)$, the maximum chain length ending at $x$, and $Z(x)$, the maximum starting there. Form a DAG from the interval orders. For every earlier-interval $x$ and later-interval $y$ add $x$ before $y$ whenever $A(x)+Z(y) \le s$. Every true crossing relation is included since its two chains would concatenate inside the true remainder. Thus scheduling this DAG is safe.
+
+A longest path visits at most $K$ intervals in order. Its nonempty interval segments have lengths $w_{i} \le h$ and consecutive lengths sum to at most $s$ by the test on the connecting edge. Apply admissibility, using $D \le h$ under the cap and $D = h$ under equality. This gives the length guarantee after restoring the $2r$ peeled layers. The trial count is again $2nr$ plus the sum of interval bounds.
+
+The DAG can contain paths that no single promised environment realizes. The next argument uses multiple environments with a common demonstration to show why budgeting for such paths is necessary.
+
+\section{A matching family for every bad word}\label{sec:11}
+
+Take a nonadmissible word of length $K+1$. In original block $i$ put a public chain of $w_{i}$ vertices. Private links go from the last job of a block to the first of the next. Refine the $K$ gaps as in Section~\ref{sec:3}, using a single fresh word across all gaps at each refinement. Internal chain edges and tails can be imposed by conjunction after the reduction.
+
+\textbf{Equality case.} Give one world all odd boundary links and the other all even ones. Joined blocks in either world come in disjoint pairs, so base height is at most $s$. Add a common independent chain of length $2r+s$ to both final instances to force equality. The union of the two worlds needs $2r+\sum_i w_i$ layers. No acceptable plan works for both. The common chain can be given in advance. A verifier of which pattern a short output satisfies can ignore the refinement words.
+
+\textbf{Cap case.} Use the three lanes of Section~\ref{sec:7} with each original job replaced by its $w_{i}$-chain. The three copies of a block use the same guards. With no links the height is $2r+\max_i w_i$. For each lane an acceptable output on this input must violate at least one possible boundary link. Selecting one parity independently per lane gives conditional compatibility at most $1/8$. Every comparison height is at most $2r+s$. The probability argument of Section~\ref{sec:7} is unchanged. In both constructions the size is $KBm$ plus a constant, giving the claimed exponent.
+
+\subsection*{Computing \texorpdfstring{$K$}{K}}
+
+For $j \ge 2$ and an entry bound $1 \le d \le s$, the largest possible sum at length $j$ is
+\[
+  \lfloor j/2\rfloor\min(2d,s)+(j\bmod 2)\min(d,s-1).
+\]
+
+Pair adjacent positions and bound the last entry separately. Equality holds by alternating $u=\min(d,s-1)$ and $\min(2d,s)-u$, starting with $u$. For the cap check every $d$, comparing this sum against the allowance using $D = d$. If the maximizing word has smaller maximum, failure at $d$ still implies failure at its actual maximum. For equality use $d = s$. This gives a finite test for the first bad length.
+
+With $\alpha = 1$ under a cap the maximum excess over the largest entry is $\lfloor(j-1)s/2\rfloor$. For even $j$ it is attained at $d=\lceil s/2\rceil$, for odd $j$ at that same $d$. For integer $e$ the cap formula follows. At exact height every two-entry word fits and $(s-1,1,s-1)$ fails at zero slack.
+
+\section{Bounded degree can still be hard}\label{sec:12}
+
+\begin{theorem}\label{thm:8}
+For fixed $r \ge 1$, even if a generating DAG has maximum total degree three, the worst-case count for exact discovery satisfies $\log_2 Q=\Omega(n^{1/r})$, even allowing first failure. In this construction height grows with $n$. We do not have a matching degree-three upper bound.
+\end{theorem}
+
+Start with a single possible private edge $x$ to $y$, present according to the secret bit. Take $m$ a power of two. In each refinement protect every old potential private edge, whether present or absent. Each edge has two private construction sites, initially its tail and head. At the left site extend a public directed spine by one vertex and make it the new site. From that vertex attach a public outward full binary tree with $m$ leaves. At the right site do the reverse, directing the tree and spine toward the old head. Include a separate tree root beyond each spine vertex. Keep the previous edges.
+
+For leaf pair $j$ introduce one new job $z$. Either give it an edge from the left leaf or give it an edge to the right leaf, according to bit $j$ of a common fresh word. Register both possibilities as potential private edges for future refinements. Do not protect a new edge until the next refinement. All potential arcs together are acyclic. A gadget can be placed in the open interval between its two old endpoints, with the outward tree, new jobs and inward tree in that order. Subsequent extensions start at the current spine tips. Interleave unrelated gadgets arbitrarily subject to those public directions.
+
+\subsection*{Why the comparison still works}
+
+Force all old potential private edges in the simulator. A discrepancy requires a real prefix through the first forced conflict to be legal. For an old tail $x$ still missing at its head $y$, every left leaf lies after that prefix in any passing execution through $y$, while every right leaf has already run. The public paths enforce these facts. Each of the $m$ new jobs is forced to its prescribed side of $y$. Lemma~\ref{thm:2} applies with the first conflict taken over potential edges, without forcing unrelated pairs. Old public edges are identical in both replies.
+
+Each spine vertex has one tree branch and at most two spine neighbors. Each leaf touches a tree edge, one possible private link and at most one spine extension. Each new job has one actual private link and at most two extensions. The original endpoints also have room for one public tail each. Thus the bound is on total degree in the actual generating DAG, including tails. Taking transitive reduction can only remove arcs.
+
+\section{When extra information helps}\label{sec:13}
+
+\subsection*{Completing the degree-three proof}
+
+Each refinement uses $5m$ new vertices per potential edge and multiplies the number of potential edges by $1+2m$. New pieces incident to old vertices extend outward or inward by at most $\log_2 m+3$ edges. They cannot join two old vertices by a new directed path, since each new central job is a source or a sink. With $L=r(\log_2 m+3)$, all original vertices can stay in their original levels shifted up by $L$. To see this inductively, place all fresh inward branches below the old levels and all outward branches above, including new jobs on their chosen side. Add a length-$L$ chain entering $x$ and one leaving $y$. This gives height at most $2L+1$ without the link and exactly $2L+2$ with it. The size is
+\[
+  2+2L+\frac{5\big((1+2m)^r-1\big)}{2}.
+\]
+
+Choosing the largest fitting power of two and padding proves Theorem~\ref{thm:8}. This example uses few generating edges. The closure can be much denser.
+
+\subsection*{Three ways to remove the difficulty}
+
+\textbf{Bounded ancestry.} If every job has at most $D$ strict ancestors, enumerate all subsets of earlier jobs of size at most $D$ as the prefix before it, completing the run in demonstration order. A successful prefix contains its ancestors, and the exact ancestor set works. Intersect all passing sets for each job. This gives polynomial one-batch recovery for fixed $D$, including fixed height and bounded generating indegree. Reversing both demonstration and every proposed order gives the dual statement.
+
+\textbf{One outgoing cover.} If each job has at most one immediate successor, move each to the end. Its first failed successor, if any, is the unique cover above it. Every other descendant follows that cover. One batch of $n-1$ location probes suffices. Prefix completion gives a quadratic binary version. This defeats a misleading comparison on interleaved independent chains.
+
+\textbf{Named feedback.} With all missing prerequisite names at the first failure, put each job first. This reveals all predecessor columns in one batch of at most $n-1$ probes, followed by closure if a generating list is returned. A location alone cannot do this. For instance a job needing either the set $\{x\}$ or the set $\{x,y\}$ fails first in both environments when run first. The answer convention matters even when the service returns exactly one missing name.
+
+\subsection{Which missing name is returned?}\label{sec:13.1}
+
+\begin{proposition}\label{thm:9}
+Suppose failure reports both the first failed action and one missing predecessor, chosen in demonstration order. Reporting the first missing name permits one-batch quadratic recovery. Reporting the last leaves the lower bounds from the dense constructions intact. The rule selects among prerequisites of the failed job.
+\end{proposition}
+
+\begin{proof}
+Consider the first missing name. For each earlier $i$ and later $j$, run the demonstration strictly before $i$, then $j$, then the rest in demonstration order. If $i$ is a prerequisite of $j$ it must be the first missing one. If the pair is absent the answer cannot name $i$ there. This works on closure lists or fixed generating lists, with closure taken afterward.
+
+\textbf{Last missing.} Use the induction of Lemma~\ref{thm:2} on permutations. Replies on a union combine by taking the earlier failure, breaking ties at the same job by the later missing name. Restriction of a trial to old jobs preserves both the execution and demonstration orders. It is enough to use generating edges. At the first failure a missing transitive predecessor has some missing direct predecessor at least as late in demonstration order. Otherwise the path from it would have a completed vertex with an unmet prerequisite in a passing prefix.
+
+Use the same simulator, returning also the last name. Fix the first forced conflict at $y$, and choose $x$ latest in the demonstration among unfinished old jobs in strictly earlier blocks. Take the gap immediately after the block of $x$. A discrepancy requires no fresh failure strictly before $y$. Every zero job of this gap must still be pending, as $x$ is missing. If a one job of the gap is missing too, it is an incoming neighbor of $y$ later than $x$. The latest missing fresh neighbor then wins in both replies, regardless of private old edges. Consequently a discrepancy forces all one jobs to have run, again determining the entire fresh word. Public edges are merged afterward. This proof uses the dense gap construction. We make no such assertion for the sparse gadgets.
+\end{proof}
+\textbf{Imperfect bits.} If each bit is flipped independently with probability at most $1/2-\gamma$ for known $\gamma > 0$, repeat each probe an odd number $t$ of times in the same batch. The inequality of \citet{hoeffding} bounds a majority error by $\exp(-2t\gamma^2)$. Setting $t\ge \ln(Q/\delta)/(2\gamma^2)$ bounds the chance of any wrong answer by $\delta$ for a positive budget $Q$ and $0 < \delta < 1$, conditioning on past batches. Perfect verification is lost. This remedy does not cover state drift or correlated outages.
+
+\section{Further limits and alternatives}\label{sec:14}
+
+\subsection*{Unlimited adaptation}
+
+For binary queries exact plan discovery costs $\Theta(n\log n)$ trials without a batch constraint. Insert the jobs in demonstration order, maintaining earliest layers. For the next job $x$, try a prefix of whole layers followed by $x$ and the remaining demonstration. Earlier jobs have no dependency on any later input job. The test passes exactly when this prefix contains all predecessors of $x$. Binary search for the least successful number of layers gives the next earliest level. This uses at most $\sum_{i=1}^n\lceil\log_2 i\rceil$ trials.
+
+For a lower bound let $h=\lfloor n/3\rfloor$. Demonstrate a chain $A$ of length $h$, then $n-2h$ free labels, then another length-$h$ chain $B$. Give each free label $x$ any target $t$ in 1 through $h$. Require $A_{t-1}$ before $x$ for $t > 1$ and $x$ before $B_{t+1}$ for $t < h$. Height is $h$. In any shortest plan both chains occupy all $h$ layers, and each $x$ is forced to $t$. The $h^{n-2h}$ assignments need distinct outputs. A depth-$Q$ binary tree can be right on at most $2^{Q}$ assignments. Average over random tapes. In contrast, full discovery needs $\Omega(n^2)$ bits even with two layers, by arbitrary bipartite edges. This explains why such a graph lower bound would not prove Theorem~\ref{thm:1}.
+
+\subsection*{Monotone alternatives}
+
+Allow each job's readiness to be an arbitrary monotone predicate of completed jobs. A layer is legal when every member is ready at its start. If $z$ needs $x$ or $y$, the orders $x,z,y$ and $y,z,x$ both pass, although one layer is illegal. Even the known demonstration plus its reverse cannot certify that layer.
+
+To check a proposed earliest plan, take $w$ serializations, where $w$ is its maximum width. Rotate each layer so each job is first at least once. All must pass. This is equivalent to feasibility by monotonicity. For each job outside the first layer also promote it to the very front of the preceding layer, leaving all other jobs in layer order. Demand failure. Under feasibility only the promoted job can fail. These tests are equivalent to componentwise earliest execution. Indeed, any feasible schedule that runs some job earlier has a first such advance. Its earlier jobs were available by then in the proposed schedule, contradicting failed promotion. A successful promotion itself supplies a feasible advance. The cost is at most $w+n-|\text{first layer}|$ in one batch. With a single layer, $n-1$ new trials are necessary to let every job go first, since any untested job could require at least one other completion.
+
+\section{What the earlier methods give}\label{sec:15}
+
+\textbf{Test dependency detection.} PRADET \citep{pradet} tests candidate dependencies by finding orders that reverse them. \citet[Sections II--III, Algorithms 1--4]{pfast} study black-box tests, a passing reference sequence, dependency reduction and parallel execution. PFAST already parallelizes the distinct initial deletions. Inside a branch it removes the first failing job and reruns. MEM-FAST grows passing subsequences and may search combinations exhaustively. Subsequence tests in demonstration order transfer directly by completion, as in Section~\ref{sec:2}. Binary answers can simulate first failure by testing all prefixes together or by binary search with extra batches.
+
+Running all presently reversible edges concurrently preserves the serial dependence between successive candidate graphs. For a chain of $n-1$ jobs followed by a free job, the first PFAST deletion encounters a run of failures one at a time. In the parallel PRADET variant, the free job loses one false incoming cover per batch, from the end backward. Both require $n-1$ batches in the implementations studied here. Distance expansion uses $\lceil\log_2 n\rceil$. PRADET can spend fewer trials. These examples concern particular procedures. Lemma~\ref{thm:2} addresses arbitrary ones. Replaying shared prerequisites separately for each isolated sequence is also a different deployment cost.
+
+\textbf{Agent traces.} BPOP \citep[Appendix E and F.3]{bpop} measures two-way coverage of incomparable pairs, studies diversity, estimates latent orders and executes with fallback. RPOS \citep[Eq. 38 and Appendix F]{rpos} explicitly states exact intersection recovery under complete valid traces and two-way coverage. It also treats skills, repetitions and repair. Its Appendix J.3 considers scheduling. Reconstruction from extensions predates both \citep{reconstruct}. Our contribution concerns acquiring sufficient evidence under a batch limit. We found no corresponding minimax theorem in these works.
+
+\textbf{A useful consequence.} Intersect all successful trials including the demonstration. This order contains $P$ and agrees with every binary failure, since each failure violates at least one true pair. It is the greatest consistent order. Its schedules are safe. Without extra promises, full recovery requires seeing both orientations of every incomparable pair. Optimal scheduling can use less. If only $A$ precedes $C$, observing $ABC$ and $BAC$ permits the optimal layers $\{A,B\}$, $\{C\}$ even though $B$ before $C$ remains plausible. A failed $CAB$ also rules out height one. A plateau in observed flips alone cannot distinguish a chain from repeatedly sampling the same order of an antichain.
+
+\section{How the comparisons were run}\label{sec:16}
+
+This is an offline diagnostic of graph oracles. We never invoked an external workflow. For TaskBench \citep{taskbench} we streamed the three pinned task sets, kept names and links, rejected single jobs, repeated names, unknown endpoints and cycles, and sampled a successful topological order by choosing uniformly among ready jobs with an identifier-derived seed. This is not generally uniform over linear extensions. All solvers see this same demonstration.
+
+Of 17,331 rows, 10,915 met those checks. We focused on the 1,547 with a dependency and a parallel opportunity, using the graph only for selection, simulation, controls and evaluation. Counts were 274 daily, 521 multimedia and 752 Hugging Face. Lengths ranged from 3 through 8, with 724 of length 3. There were 1,487 distinct named edge-and-vertex patterns. Repeated structures and the selection of mixed tasks limit generalization.
+
+\subsection*{Baselines}
+
+\textbf{Middle and ends.} For each $i < j$, try putting $j$ ahead of $i$ with the first half (rounded down) of the interior before $j$ and the rest after $i$. Ends tries both extreme splits. Take the intersection of successes. A stronger fixed suite greedily maximizes total training height reduction, breaking ties by reduction in relation count. Train on the other two domains by size. Search all permutations through six actions, then all stable subset queries. This control uses training graphs.
+
+\textbf{Deletion and reversal.} Compare the ideal PFAST deletion core, with either native locations or a whole batch of completed prefixes per deletion step, and a concurrent PRADET variant. The latter starts with the total order, tests each unused cover, and removes covers that can be inverted. A cover can be inverted while preserving all other current relations by placing intervening non-successors of its tail before its head. The candidate relation stays transitive and contains $P$. A failed test confirms an edge. No retries or production repair code are included.
+
+\textbf{Accounting.} Each method caches exact permutations, including the demonstration. A capped run truncates a batch in generation order and stops on exhaustion. Fall back to the successful-order intersection, using also the passed prefixes for the location oracle. Use the shorter of any completed method’s solution and that intersection. Count attempted actions through first failure, including the failed action. Depth sums longest such runs per batch under ideal parallel execution.
+
+The graph oracle treats metadata links as mandatory. Names are identifiers in the discovery trials. A tool graph in an actual system may omit dependencies or encode alternatives.
+
+\section{Short workflows favor simple tests}\label{sec:17}
+
+The demonstration uses 5,784 layers in total. Known graphs need 4,035. Table~\ref{tab:solvers} gives exact legal plans out of 1,547, total deployment layers, trials, feedback batches and attempted actions. Full runs have no cap except the greedy suite's pair budget. Only the location row gets stronger feedback.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Method & Exact & Layers & Trials & Batches & Actions \\
+\midrule
+Middle, fixed & 1,498 & 4,088 & 8,576 & 1,547 & 20,763 \\
+Ends, fixed & 1,543 & 4,039 & 12,915 & 1,547 & 30,463 \\
+Greedy, fixed & 1,520 & 4,065 & 8,576 & 1,547 & 21,886 \\
+Distance & 1,547 & 4,035 & 8,576 & 3,283 & 24,297 \\
+Two-ended peel & 1,547 & 4,035 & 9,003 & 1,729 & 19,942 \\
+Insertion & 1,547 & 4,035 & 5,452 & 5,452 & 13,674 \\
+PFAST, prefixes & 1,547 & 4,035 & 12,571 & 3,295 & 31,160 \\
+PFAST, location & 1,547 & 4,035 & 7,702 & 3,921 & 19,877 \\
+PRADET variant & 1,547 & 4,035 & 6,938 & 3,522 & 21,134 \\
+\bottomrule
+\end{tabular*}
+\caption{Full runs on 1,547 mixed workflows. Exact counts shortest legal plans. The other columns sum costs over all rows.}
+\label{tab:solvers}
+\end{table}
+
+Middle recovers 1,129 full orders. Distance saves 53 layers relative to Middle, only four relative to Ends. Relative to the trained fixed suite it saves 30. At two batches and $n(n-1)/2$ trials per row, Distance finds 1,546 shortest plans, Peel 1,544, the PRADET variant 1,541, prefix PFAST 1,496 and Insertion 1,107. No method dominates all cost measures.
+
+\subsection*{Cost of learning}
+
+Across these rows, ideal trial depths total 10,834 action times for Distance and 5,784 for Middle. Ignoring all overhead, switching from Middle to Distance pays for itself only after more than $5{,}050/53\approx 95.3$ repeated deployments of the same suite. This is an aggregate comparison assuming perfect trial parallelism.
+
+A separate local timing control sampled 40 rows and repeated each three times in shuffled order. Eight threads ran jobs that sleep for one millisecond. In one run, mean learning plus one deployment took 16.54 ms for Distance, 11.27 for Middle and 11.59 for Peel, against 6.21 for the demonstration and 4.43 with the graph given. The ordering and timings depend on hardware and scheduling.
+
+Four interleaved chains of length six give a different picture. Across 100 seed-controlled demonstrations, Middle used 883 layers, Ends 835 and Distance and Peel 600 each. The promise of a unique outgoing cover solves every case in one batch of 23 location trials.
+
+\section{Can a model learn from the checks?}\label{sec:18}
+
+We trained a small selector for a finite menu. It sees demonstration positions, action names and name tokens. The menu uses up to 32 deterministically shuffled proposals per length from interval partitions, serial and one-layer plans, and merging one job with another. The first or last member of each row supplies a proposed chain. Menus contain a shortest plan on 1,480 of 1,547 rows and a correct certificate on 1,433. This limits even a perfect selector.
+
+We held out each domain in turn. No unordered set of tool names crossed domain folds. For each represented length, a separate multi-output extremely randomized tree regressor \citep{trees} with 32 trees and minimum leaf size two predicts arm scores. Choose a maximum, breaking ties by menu order. Use the same menu, feature map and forest settings. Pay for all distinct verification trials in all feedback arms. Feasibility-only variants mask the link results.
+
+\textbf{Rewards.} Feasible pays $1+(n-h)/n$ when safe and zero otherwise. Shortest pays one for any minimum-length feasible menu entry. Certificate pays one for full acceptance. Reference pays one for a legal globally shortest plan, using an extra graph teacher. Training at seed 17 used 2,271 row appearances across needed fold-length strata, 26,170 logical trials after within-row deduplication and 54,270 attempted jobs. Counts charge repeats even if the simulator memoizes identical graphs.
+
+\begin{table}[htbp]
+\centering
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Target, seed 17 & Exact & Unsafe & Accepted & Repaired \\
+\midrule
+Feasible & 394 & 689 & 324 & 1,000 \\
+Shortest & 459 & 991 & 380 & 1,268 \\
+Certificate & 470 & 985 & 403 & 1,271 \\
+Reference & 523 & 927 & 437 & 1,310 \\
+\bottomrule
+\end{tabular*}
+\caption{Held-out domains at seed 17. Each column counts workflows out of 1,547.}
+\label{tab:models}
+\end{table}
+
+In Table~\ref{tab:models}, Exact and Unsafe score one unaided prediction per test row, without a graph, external verification or a teacher. Accepted counts correct plans with correct chains. Repaired counts exact plans after keeping the proposal if feasible or scheduling the intersection of successful certificate probes otherwise. This fallback was always safe under the simulated rules. Its output need not be certified optimal.
+
+For Certificate, replacing names by opaque position identifiers gave 418 unaided exact plans. A constant choice per size and fold maximizing mean training reward gave 514. Seeds 83 and 241 gave 476 and 462 named exact plans for Certificate. A separate three-fold split by hashed unordered tool sets gave 852 for Certificate and 855 for Shortest at seed 17. We see no reliable advantage of chain supervision over these controls.
+
+\section{What a checker can and cannot fix}\label{sec:19}
+
+\subsection*{Failure analysis}
+
+At seed 17 the Certificate selector got 1 of 274 daily cases right without help, 237 of 752 Hugging Face cases and 232 of 521 multimedia cases. In 876 cases its level count was optimal while its plan was illegal. For example, with both earlier jobs required for a third, putting the second and third together has the correct length and violates a prerequisite. Among 144 examples whose closure in demonstration coordinates was absent from training, only seven plans were exact. This is a diagnostic subset and does not exclude isomorphic graphs under other demonstrations.
+
+The checker accepted 403 and rejected 1,144 proposals, including 67 correct plans with a wrong chain. On 81 accepted proposals at least one single within-layer substitution made the witness false and triggered rejection. These are targeted corruptions. A successful trial used to disprove a link may still improve the safe intersection. The single checking batch cost 4,185 trials in all. Giving Middle the same per-row caps in fixed enumeration order yielded 783 shortest plans. That truncation is a weak baseline. Running full discovery after any rejection, with the cache retained, solved all rows in 8,326 trials and 3,111 batches. Starting directly with Distance took 8,576 trials and 3,283 batches. Training cost alone exceeds the saved 250 trials on one evaluation suite.
+
+\subsection*{Five posterior examples}
+
+In a second offline diagnostic, we read six indexed posterior summaries and their standard graphs from the pinned BPOP repository \citep{bpop}. One index for \textnormal{dual\_\allowbreak zone\_\allowbreak ecs\_\allowbreak slb} points to a different scenario with an additional database and mismatched jobs. We excluded it. For each matched summary, threshold the off-diagonal posterior means, construct earliest layers, and backtrack a chain. Supply a valid demonstration from the reference DAG to the checker. At thresholds $1/3$ and $1/2$, respectively four and two of five proposals passed. The others were infeasible. At $1/3$ the five-layer proposal for experiment 101 put \textnormal{Authorize\allowbreak Security\allowbreak Group} and \textnormal{RunInstances} together despite their dependency. This tiny selected replay neither measures generalization nor reproduces the published executor.
+
+\subsection*{Limits}
+
+Resource conflicts, concurrent writes, retries, partial observability, durations and nondeterministic tools may invalidate the oracle. Even deterministic serial trials cannot rule out an unobserved concurrency-only race. Only use a checker in an isolated, resettable environment with independently justified semantics. The experiments give no real-service speedup or evidence about language-model capability.
+
+\section{Interpreting the guarantees}\label{sec:20}
+
+\subsection*{Nearby query models}
+
+Direct comparison labels \citep{active}, path queries \citep{path} and directed cut values \citep{cut} convey different evidence. A single trial tests a conjunction of many precedence requirements. A directed cut of value zero tests an ideal in the corresponding orientation, but a count can distinguish two nonzero answers. An arbitrary partial assignment query \citep{partial} can suppress irrelevant constraints in ways that completion from one known demonstration may not permit. An action-model experiment with a chosen initial state and an observed final state \citep{action} can also expose more. Classical optimality certificates \citep{optimality} address checking against an explicit task. Known AND/OR precedence constraints \citep{andor} can be scheduled using their descriptions. Here the hidden model has to be queried.
+
+Trial-and-error sorting \citep{trial} seeks a hidden total order from violations. The fixed lexicographic rule in \citet{graph} concerns graph-property certificates. Here the tested permutation chooses which action fails first. Acyclic implications, ideal membership and quasi-ordinal knowledge states give useful translations. Querying whether a particular prerequisite holds or asking for a closure is stronger than checking a proposed state. Our review did not identify a matching feedback-round theorem in these models. This is a bounded literature assessment. We claim neither priority for parallelizing tests nor novelty for the intersection or height principles.
+
+\subsection*{Reproducibility and formal scope}
+
+The accompanying Lean source proves the distance step and reconstruction, as well as a query-tree lower bound with explicit graph sizes, shared legal ranks and height separation. Its induction bounds disagreement over uniformly sampled symbols for every fixed tree. The finite-tape averaging lemma gives the factor three. The proof for arbitrary random tapes follows by averaging the pointwise inequality. Separate declarations cover stretched chains, the equal-height alternating construction, peeling, the two-level residual rule and verification under explicit swap-order specifications.
+
+The formalization uses relations on time stamps. Sorting a shared rank with a fixed tie rule gives a demonstration. The conversion to concrete permutations, trial accounting, asymptotic deductions, general variable-width constructions, sparse reduction and parts of the auxiliary results use the mathematical arguments here. The source does not verify Python or the empirical results. The repository describes exact coverage and commands.
+
+\subsection*{Disclosure}
+
+This project was developed with substantial assistance from OpenAI Codex in problem refinement, proof construction, implementation, experimental analysis and writing. No external peer review or hosted proof acceptance is asserted. The open questions include polynomial factors for several batches and optimal rates under degree bounds.
+
+\begin{thebibliography}{18}
+\bibitem[Mirsky(1971)]{mirsky}
+L.~Mirsky. \href{https://doi.org/10.1080/00029890.1971.11992886}{A Dual of Dilworth’s Decomposition Theorem}. American Mathematical Monthly, 1971.
+
+\bibitem[Gambi et~al.(2018)]{pradet}
+A.~Gambi et al. \href{https://jonbell.net/bibliography/pradet}{Practical Test Dependency Detection}. ICST, 2018.
+
+\bibitem[Polverino et~al.(2025)]{pfast}
+P.~Polverino, F.~Di Lauro, M.~Biagiola, P.~Tonella and A.~Carzaniga. \href{https://doi.org/10.1109/TSE.2025.3572388}{Parallelization in System-Level Testing: Novel Approaches to Manage Test Suite Dependencies}. IEEE TSE 51(7), 2025. \href{https://www.inf.usi.ch/carzaniga/papers/pdbtc_tse25.pdf}{Author copy}. \href{https://github.com/pako-23/gtdd/tree/e3128f734bbb8e1d5d64bc026e38fba74480b993/internal/algorithms}{Detection code}.
+
+\bibitem[Li et~al.(2026a)]{bpop}
+D.~Li, Z.~Cheng, G.~K.~Nicholls and Q.~Kong. \href{https://proceedings.mlr.press/v306/li26x.html}{De-Linearizing Agent Traces: Bayesian Inference of Latent Partial Orders for Efficient Execution}. ICML, 2026a. \href{https://arxiv.org/pdf/2602.02806v3}{Appendices}. \href{https://github.com/hollyli-dq/po_inference_agent/tree/f87e137dfa9d5ec936413328de3252ab7d4901f4}{Repository snapshot}.
+
+\bibitem[Li et~al.(2026b)]{rpos}
+D.~Li et al. \href{https://arxiv.org/pdf/2612.17451v1}{Learning Reusable Partial-Order Skills from Agent Traces}. arXiv:2612.17451v1, 2026b.
+
+\bibitem[Fernandez et~al.(2006)]{reconstruct}
+P.~L.~Fernandez, L.~S.~Heath, N.~Ramakrishnan and J.~P.~C.~Vergara. \href{https://people.cs.vt.edu/naren/papers/poset-kdd06.pdf}{Reconstructing Partial Orders from Linear Extensions}. KDD, 2006.
+
+\bibitem[Shen et~al.(2024)]{taskbench}
+Y.~Shen et al. \href{https://arxiv.org/abs/2311.18760}{TaskBench: Benchmarking Large Language Models for Task Automation}. 2024 revision. \href{https://huggingface.co/datasets/microsoft/Taskbench/tree/d12764a8fa650f49f50507a02c3e707c71c67621}{Data snapshot}.
+
+\bibitem[Liang et~al.(2018)]{active}
+C.~Liang et al. \href{https://arxiv.org/abs/1801.06481}{Active Learning of Strict Partial Orders: A Case Study on Concept Prerequisite Relations}. 2018.
+
+\bibitem[Janardhanan and Reyzin(2022)]{path}
+M.~V.~Janardhanan and L.~Reyzin. \href{https://allerton.csl.illinois.edu/files/2022/12/2022-165-paper_1286.pdf}{On Learning a Hidden Directed Graph with Path Queries}. Allerton, 2022.
+
+\bibitem[Bals et~al.(2026)]{cut}
+B.~Bals, M.~Tinca and Y.~Nazari. \href{https://arxiv.org/abs/2607.26630}{Cut Query Reachability for DAGs with Subquadratic Queries}. 2026.
+
+\bibitem[Bessiere et~al.(2023)]{partial}
+C.~Bessiere et al. \href{https://cgi.cse.unsw.edu.au/~tw/aij2023.pdf}{Learning constraints through partial queries}. Artificial Intelligence 319, 2023.
+
+\bibitem[Verma et~al.(2021)]{action}
+P.~Verma, S.~R.~Marpally and S.~Srivastava. \href{https://cdn.aaai.org/ojs/17428/17428-13-20922-1-2-20210518.pdf}{Asking the Right Questions: Learning Interpretable Action Models Through Query Answering}. AAAI, 2021.
+
+\bibitem[Mugdan et~al.(2023)]{optimality}
+E.~Mugdan, R.~Christen and S.~Eriksson. \href{https://ai.dmi.unibas.ch/papers/mugdan-et-al-icaps2023.pdf}{Optimality Certificates for Classical Planning}. ICAPS, 2023.
+
+\bibitem[Geurts et~al.(2006)]{trees}
+P.~Geurts, D.~Ernst and L.~Wehenkel. \href{https://doi.org/10.1007/s10994-006-6226-1}{Extremely randomized trees}. Machine Learning 63, 2006.
+
+\bibitem[M\"ohring et~al.(2004)]{andor}
+R.~H.~Möhring, M.~Skutella and F.~Stork. \href{https://doi.org/10.1137/S009753970037727X}{Scheduling with AND/OR Precedence Constraints}. SIAM Journal on Computing, 2004.
+
+\bibitem[Hoeffding(1963)]{hoeffding}
+W.~Hoeffding. \href{https://doi.org/10.1080/01621459.1963.10500830}{Probability Inequalities for Sums of Bounded Random Variables}. Journal of the American Statistical Association, 1963.
+
+\bibitem[Bei et~al.(2013)]{trial}
+X.~Bei, N.~Chen and S.~Zhang. \href{https://www3.ntu.edu.sg/home/xhbei/papers/trial.pdf}{On the Complexity of Trial and Error}. STOC, 2013.
+
+\bibitem[Saraf et~al.(n.d.)]{graph}
+A.~Saraf, T.~Schneider and A.~Sundaram. \href{https://adityasaraf.github.io/files/hidden_graph.pdf}{Trial and Error for Graph Properties}. Research manuscript.
+
+\end{thebibliography}
+
+\end{document}

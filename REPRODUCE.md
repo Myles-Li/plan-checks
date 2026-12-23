@@ -1,6 +1,6 @@
 # Reproduction and proof scope
 
-Use a fresh extraction of version 1.0.0. The files at its root are the working directory. Run Python without optimization so assertions remain active. Python 3.13.7 was used. No GPU, service credentials, external execution engine or trained weights are needed.
+Use a fresh extraction of version 1.1.0. The files at its root are the working directory. Run Python without optimization so assertions remain active. Python 3.13.7 was used. No GPU, service credentials, external execution engine or trained weights are needed.
 
 ## Local checks
 
@@ -10,7 +10,7 @@ python -B plans.py
 python -B check.py offline
 ```
 
-The integrity command reads SHA256SUMS. Run it before regenerating the paper. All other offline checks use the Python standard library. They print counts and fail on an assertion or child process error. The first release uses the version 1.0 paper and Lean package version 1.0.0.
+The integrity command reads SHA256SUMS. Run it before regenerating the paper. All other offline checks use the Python standard library. They print counts and fail on an assertion or child process error. The 1.1.0 release changes the presentation of the preprint and its build tools. The Lean package remains at 1.0.0.
 
 | File | What it independently checks |
 |---|---|
@@ -58,7 +58,7 @@ The main numerical lower bound also uses padding, averaging over general random 
 
 ## Experiments and PDF
 
-For optional network and document runs, install requirements.txt in an isolated Python environment. The version pins name the direct dependencies tested. Wheel availability, numerical libraries and operating system scheduling can affect portability and timing.
+For the optional experiments and paper checks, install requirements.txt in an isolated Python environment. For the paper, also install Tectonic on PATH and see [the build notes](BUILD.md) for the official style and offline use. The version pins name the direct dependencies tested. Wheel availability, numerical libraries and operating system scheduling can affect portability and timing.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -73,4 +73,4 @@ The metadata command reruns bench.py, fixed.py and agents.py. It checks selected
 
 The timing command runs latency.py with eight local worker threads. Only a single deployment is measured after setup. The ten-deployment column extrapolates from those means. bench.py reports separate CPU simulator timings. Timing results are illustrative and intentionally excluded from exact checks.
 
-The paper command rebuilds paper.pdf from the English, line-oriented paper.txt via typeset.py, checks PDF metadata, page count and selected text. Page headers start with two at-signs. Source contains the bibliography, mathematical statements and tables. The rendering uses a fixed metadata timestamp for reproducibility. PDF byte equality across platforms is not assumed.
+The paper command builds paper.tex in an automatically removed directory. It fetches the pinned style if it is absent locally. It checks all 20 pages against the packaged PDF, including extracted page text, authorship metadata, citations and link targets, then checks layout and embedded fonts on the rebuild. Link checks use the annotations and named targets in the PDF. They do not test availability of external sites. Inspect the rendered pages as well. The [original text](paper.txt) retains its 1.0.0 pagination for comparisons. Its 20 numbered sections, Section 13.1, nine numbered statements, height table and both experimental tables are preserved in the preprint. The 18 numeric references now use author and year. The two Li papers from 2026 are distinguished by a and b.
